@@ -1,0 +1,31 @@
+name: Ticketa checkpoints
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checkpoints:
+    name: Run M1 checkpoints
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build the API
+        run: |
+          npm ci
+          npm run build
+      - id: checkpoints
+        uses: ./.github/actions/ticketa-checkpoints
+        with:
+          milestone: m1
+          start-command: node dist/main.js
+          package: ${{ github.workspace }}/.github/actions/ticketa-checkpoints
+      - name: Report
+        run: echo "M1 checkpoints ${{ steps.checkpoints.outputs.passed }} passed, ${{ steps.checkpoints.outputs.failed }} failed"

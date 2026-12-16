@@ -1,0 +1,32 @@
+{
+  "name": "ticketa-checkpoints",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Official Ticketa milestone checkpoints: black-box HTTP checks against a running Ticketa API (capstone-labs spec).",
+  "bin": {
+    "ticketa-checkpoints": "./dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "action.yml",
+    "action",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,99 @@
+name: Ticketa checkpoints
+description: >-
+  Starts your Ticketa API, runs the official checkpoints of one milestone
+  (cumulative: M3 also runs M1-M2), writes a job summary and uploads the
+  results as the artifact ticketa-checkpoints-<milestone>.
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  milestone:
+    description: Milestone to verify, like m3 (or 3).
+    required: true
+  base-url:
+    description: Where the API listens once started.
+    default: http://localhost:3000
+  working-directory:
+    description: Folder of your API (where docker-compose.yml and package.json live).
+    default: .
+  compose:
+    description: >-
+      Run `docker compose up -d --wait` first: auto (when a compose file exists),
+      true or false.
+    default: auto
+  setup-command:
+    description: Shell command run once before the API starts, e.g. `npm run db:migrate && npm run db:seed`.
+    default: ''
+  start-command:
+    description: >-
+      Shell command that starts the API in the background, e.g. `node dist/main.js`.
+      Leave empty when something else already started it.
+    default: ''
+  health-path:
+    description: Path polled until it answers 2xx before the checks run; empty to skip waiting.
+    default: /health
+  wait-timeout:
+    description: Seconds to wait for the API to become healthy.
+    default: '120'
+  package:
+    description: What npx runs. Pin a version (ticketa-checkpoints@1.2.0) or pass a local folder.
+    default: ticketa-checkpoints@1
+  node-version:
+    description: Node.js version for the checkpoint CLI (22 or newer).
+    default: '22'
+
+outputs:
+  passed:
+    description: Number of checks that passed.
+    value: ${{ steps.run.outputs.passed }}
+  failed:
+    description: Number of checks that failed.
+    value: ${{ steps.run.outputs.failed }}
+  artifact-name:
+    description: Name of the uploaded results artifact.
+    value: ${{ steps.prepare.outputs.artifact-name }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - id: prepare
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/action/prepare.sh"
+      env:
+        INPUT_MILESTONE: ${{ inputs.milestone }}
+
+    - name: Start the stack and the API
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/action/start-stack.sh"
+      env:
+        RESULTS_DIR: ${{ steps.prepare.outputs.results-dir }}
+        INPUT_BASE_URL: ${{ inputs.base-url }}
+        INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        INPUT_COMPOSE: ${{ inputs.compose }}
+        INPUT_SETUP_COMMAND: ${{ inputs.setup-command }}
+        INPUT_START_COMMAND: ${{ inputs.start-command }}
+        INPUT_HEALTH_PATH: ${{ inputs.health-path }}
+        INPUT_WAIT_TIMEOUT: ${{ inputs.wait-timeout }}
+
+    - id: run
+      name: Run the checkpoints
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/action/run-checkpoints.sh"
+      env:
+        RESULTS_DIR: ${{ steps.prepare.outputs.results-dir }}
+        MILESTONE: ${{ steps.prepare.outputs.milestone }}
+        INPUT_BASE_URL: ${{ inputs.base-url }}
+        INPUT_PACKAGE: ${{ inputs.package }}
+
+    - name: Upload the results
+      if: ${{ always() && steps.prepare.outcome == 'success' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.prepare.outputs.artifact-name }}
+        path: ${{ steps.prepare.outputs.results-dir }}
+        if-no-files-found: warn
